@@ -2842,5 +2842,23 @@
     "es": "Usar otro correo o reenviar",
     "ja": "別のメールで送る / 再送信",
     "ko": "다른 이메일 사용 또는 다시 보내기"
+  },
+  "登录后就能使用自然语音朗读。": {
+    "en-US": "Sign in to use the natural voice reader.",
+    "es": "Inicia sesión para usar la lectura con voz natural.",
+    "ja": "自然音声での読み上げはログイン後に使えます。",
+    "ko": "자연스러운 음성 읽기는 로그인 후 사용할 수 있습니다."
+  },
+  "自然语音朗读需要先登录：每天有使用额度，登录可以避免滥用。": {
+    "en-US": "The natural voice reader needs you to sign in: it has a daily allowance, and signing in prevents misuse.",
+    "es": "La lectura con voz natural requiere iniciar sesión: tiene un límite diario y así se evita el abuso.",
+    "ja": "自然音声での読み上げにはログインが必要です。1日の利用枠があり、ログインで不正利用を防ぎます。",
+    "ko": "자연스러운 음성 읽기는 로그인이 필요합니다. 하루 사용량이 있으며 로그인으로 남용을 막습니다."
+  },
+  "登录后收听": {
+    "en-US": "Sign in to listen",
+    "es": "Inicia sesión para escuchar",
+    "ja": "ログインして聴く",
+    "ko": "로그인하고 듣기"
   }
 }

@@ -46,7 +46,7 @@ export async function POST(request: Request) {
         data: { user },
         error: authError,
       } = await client.auth.getUser();
-      if (authError || !user) return error("真实聊天需要先登录。", 401);
+      if (authError || !user) return error("登录后就能使用自然语音朗读。", 401);
       const { data: permitted, error: quotaError } = await client.rpc(
         "consume_speech_quota",
       );

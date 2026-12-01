@@ -52,6 +52,8 @@ type Reminder = {
   evening: string;
   twice: boolean;
 };
+// 0.1 s of silence, used to unlock audio playback inside the tap on Safari/iOS.
+const SILENT_WAV = "data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==";
 function localRead<T>(key: string, fallback: T): T {
   try {
     return JSON.parse(localStorage.getItem(key) || "null") ?? fallback;
@@ -87,6 +89,7 @@ export function Bloomie() {
   const [tts, setTts] = useState(false);
   const [audioLoading, setAudioLoading] = useState(false);
   const [audioConsent, setAudioConsent] = useState(false);
+  const [voiceNeedsLogin, setVoiceNeedsLogin] = useState(true);
   const player = useRef<HTMLAudioElement | null>(null);
   const audioRequest = useRef<AbortController | null>(null);
   const audioCache = useRef(new Map<string, Blob>());
@@ -215,6 +218,7 @@ export function Bloomie() {
           if (alive) {
             setAi(s.ai === true);
             setTts(s.tts === true);
+            setVoiceNeedsLogin(s.authRequired !== false);
           }
         })
         .catch(() => {});
@@ -312,8 +316,11 @@ export function Bloomie() {
   function stopAudio() {
     audioRequest.current?.abort();
     audioRequest.current = null;
-    player.current?.pause();
-    player.current = null;
+    if (player.current) {
+      player.current.pause();
+      player.current.removeAttribute("src");
+      player.current.load();
+    }
     if (audioUrl.current) URL.revokeObjectURL(audioUrl.current);
     audioUrl.current = null;
     setSpeaking(false);
@@ -333,6 +340,10 @@ export function Bloomie() {
       setAudioError("自然语音尚未接入，文字内容仍可阅读。");
       return;
     }
+    if (voiceNeedsLogin && !user) {
+      setAudioError("登录后就能使用自然语音朗读。");
+      return;
+    }
     if (!audioConsent) {
       setAudioError("请先同意使用 OpenAI 生成语音。");
       return;
@@ -340,6 +351,12 @@ export function Bloomie() {
     stopAudio();
     setAudioError("");
     setAudioLoading(true);
+    // Safari/iOS only allow playback that starts inside the tap itself. Unlock
+    // one element now with a silent clip; the voice plays in it after fetch.
+    const audio = player.current ?? new Audio();
+    player.current = audio;
+    audio.src = SILENT_WAV;
+    audio.play().catch(() => {});
     const controller = new AbortController();
     audioRequest.current = controller;
     try {
@@ -356,6 +373,10 @@ export function Bloomie() {
           }),
           signal: controller.signal,
         });
+        if (response.status === 401) {
+          setVoiceNeedsLogin(true);
+          throw new Error("登录后就能使用自然语音朗读。");
+        }
         if (!response.ok) {
           const data = await response.json();
           throw new Error(
@@ -369,8 +390,8 @@ export function Bloomie() {
       }
       if (controller.signal.aborted) return;
       audioUrl.current = URL.createObjectURL(blob);
-      const audio = new Audio(audioUrl.current);
-      player.current = audio;
+      audio.pause();
+      audio.src = audioUrl.current;
       audio.onended = () => {
         setSpeaking(false);
       };
@@ -671,7 +692,15 @@ export function Bloomie() {
               {t(saved.includes(article.id) ? "已收藏" : "放入书架")}
             </button>
           </div>
-          {tts && (
+          {tts && voiceNeedsLogin && !user ? (
+            <div className="voice-login">
+              <p>{t("自然语音朗读需要先登录：每天有使用额度，登录可以避免滥用。")}</p>
+              <button className="secondary-button" onClick={() => { closeReader(); setDialog("login"); }}>
+                {t("登录后收听")}
+                <ArrowRight size={15} />
+              </button>
+            </div>
+          ) : tts && (
             <label className="consent-check audio-consent">
               <input
                 type="checkbox"
