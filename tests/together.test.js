@@ -1,5 +1,5 @@
 import {describe,expect,test} from 'bun:test';
-import {activities,ages,categories,dateKey,weekDates,weekTheme,emptyState,parseState,recommend,selectedActivity,swapActivity,dailySwapCount,completeActivity,completedDays,dueReminders,acknowledgeReminder} from '../lib/together/model';
+import {activities,ages,categories,dateKey,weekDates,weekTheme,emptyState,parseState,recommend,selectedActivity,swapActivity,dailySwapCount,completeActivity,completedDays,dueReminders,acknowledgeReminder,pinnedDay,programmeWeek} from '../lib/together/model';
 import {circleCalendar} from '../lib/together/calendar';
 import {articles} from '../lib/psylink/content';
 import {familyCircleConfig} from '../lib/together/config';
@@ -57,4 +57,24 @@ test('the sample circle schedule covers twelve consecutive Sundays through Decem
   for(let i=0;i<weeks.length;i++){const start=new Date(weeks[i].start);expect(start.getUTCDay()).toBe(0);expect(weeks[i].id).toBe(weeks[i].start.slice(0,10));
     if(i)expect(start.getTime()-new Date(weeks[i-1].start).getTime()).toBeGreaterThanOrEqual(7*864e5-36e5);}
   expect(new Date(weeks.at(-1).start).getTime()).toBeGreaterThan(Date.parse('2026-12-20T00:00:00-05:00'));
+});
+
+describe('pinned programme week',()=>{
+  test('week 3 is the emotions week, on the same weekday as today',()=>{
+    const tuesday=new Date('2026-12-01T19:00:00');
+    expect(programmeWeek(3)?.category).toBe('emotion');
+    const day=pinnedDay(3,undefined,tuesday);
+    expect(day).toBe('2026-10-20');
+    expect(weekTheme(day)?.category).toBe('emotion');
+    expect(new Date(day+'T12:00:00').getDay()).toBe(tuesday.getDay());
+    expect(pinnedDay(3,undefined,new Date('2026-12-06T09:00:00'))).toBe('2026-10-25');
+  });
+  test('no week or a week outside the programme leaves real dates in charge',()=>{
+    expect(pinnedDay(null)).toBeNull();
+    expect(pinnedDay(familyCircleConfig.weeks.length+1)).toBeNull();
+  });
+  test('the pinned day recommends that week\'s theme for every age group',()=>{
+    const day=pinnedDay(3,undefined,new Date('2026-12-01T19:00:00'));
+    for(const age of ages) expect(recommend(day,age)?.category).toBe('emotion');
+  });
 });
