@@ -972,6 +972,25 @@ describe("event code guest access", () => {
     expect((await POST(guest({ eventCode: "theater-1203" }, cookie))).status).toBe(429);
     expect(globalThis.fetch).not.toHaveBeenCalled();
   });
+  test("the event code also opens the read-aloud voice for guests, counted on its own cookie", async () => {
+    live();
+    authenticated = false;
+    Object.assign(process.env, { EVENT_CODE: "theater-1203", EVENT_CODE_EXPIRES: soon(), TTS_ENABLED: "true", EVENT_GUEST_LIMIT: "1" });
+    const ask = (extra = {}, cookie) => speechRequest({ articleId: "pause", locale: "zh-CN", consent: true, ...extra }, cookie ? { cookie } : {});
+    expect((await speech(ask())).status).toBe(401);
+    expect((await speech(ask({ eventCode: "theater-9999" }))).status).toBe(401);
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+    // The mocked provider throws, so passing the gate surfaces as 503 after a provider call.
+    const first = await speech(ask({ eventCode: "theater-1203" }));
+    expect(first.status).toBe(503);
+    expect(globalThis.fetch).toHaveBeenCalled();
+    const cookie = first.headers.get("set-cookie");
+    expect(cookie).toContain("bloomie-event-voice=");
+    expect(cookie).toContain("Path=/api/speech");
+    globalThis.fetch = mock(() => { throw new Error("Unexpected external request"); });
+    expect((await speech(ask({ eventCode: "theater-1203" }, cookie.split(";")[0]))).status).toBe(429);
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+  });
   test("the event code does not switch on AI that is otherwise disabled, and safety replies still come first", async () => {
     Object.assign(process.env, { EVENT_CODE: "theater-1203", EVENT_CODE_EXPIRES: soon(), OPENAI_API_KEY: "test-placeholder" });
     const demo = await POST(guest({ eventCode: "theater-1203" }));

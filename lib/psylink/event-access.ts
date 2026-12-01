@@ -1,4 +1,4 @@
-// Time-boxed guest access to live chat for a facilitated session (for example a
+// Time-boxed guest access to live chat (and the library read-aloud voice) for a facilitated session (for example a
 // classroom demo), so participants do not have to sign in.
 //
 // Off unless BOTH server-only variables are set:
@@ -95,17 +95,20 @@ export function consumeGuest(config: EventConfig, cookie: string | undefined) {
   return { allowed: true as const, cookie: `${payload}.${sign(config, payload)}` };
 }
 
+/** The read-aloud voice counts separately from chat, on its own cookie and path. */
+export const EVENT_VOICE_COOKIE = "bloomie-event-voice";
+
 /** Set-Cookie value. Partitioned + SameSite=None lets it work inside an iframe. */
-export function eventCookieHeader(config: EventConfig, value: string, now: number, secure: boolean) {
+export function eventCookieHeader(config: EventConfig, value: string, now: number, secure: boolean, name = EVENT_COOKIE, path = "/api/chat") {
   const maxAge = Math.max(1, Math.ceil((config.expires - now) / 1000));
-  return `${EVENT_COOKIE}=${value}; Path=/api/chat; Max-Age=${maxAge}; HttpOnly; ` +
+  return `${name}=${value}; Path=${path}; Max-Age=${maxAge}; HttpOnly; ` +
     (secure ? "Secure; SameSite=None; Partitioned" : "SameSite=Lax");
 }
 
-export function readEventCookie(header: string | null) {
+export function readEventCookie(header: string | null, cookieName = EVENT_COOKIE) {
   for (const part of (header || "").split(";")) {
     const [name, ...value] = part.trim().split("=");
-    if (name === EVENT_COOKIE) return value.join("=");
+    if (name === cookieName) return value.join("=");
   }
   return undefined;
 }

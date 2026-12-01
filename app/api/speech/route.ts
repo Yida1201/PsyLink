@@ -7,14 +7,17 @@ import {
 } from "@/lib/psylink/i18n";
 import { sameOrigin, serviceStatus, localPreview } from "@/lib/psylink/service";
 import { createClient } from "@/lib/supabase/server";
+import { eventConfig, codeMatches, consumeGuest, eventCookieHeader, readEventCookie, EVENT_VOICE_COOKIE } from "@/lib/psylink/event-access";
 export const runtime = "nodejs";
 export const maxDuration = 60;
 export async function POST(request: Request) {
-  const fail = (error: string, status: number) =>
-    Response.json(
-      { error },
-      { status, headers: { "Cache-Control": "no-store" } },
-    );
+  // Once an event guest has spent a voice, every response carries the count.
+  let guestCookie = "";
+  const fail = (error: string, status: number) => {
+    const headers = new Headers({ "Cache-Control": "no-store" });
+    if (guestCookie) headers.append("Set-Cookie", guestCookie);
+    return Response.json({ error }, { status, headers });
+  };
   if (!sameOrigin(request)) return fail("请求来源不被允许。", 403);
   if (Number(request.headers.get("content-length") || 0) > 2048)
     return fail("请求过长。", 413);
@@ -39,7 +42,16 @@ export async function POST(request: Request) {
     return error("自然语音尚未接入，文字内容仍可阅读。", 503);
   if (body.consent !== true)
     return error("请先同意使用 OpenAI 生成语音。", 403);
-  if (!localPreview(request)) {
+  // A facilitator's time-boxed event code also lets guests hear the voice,
+  // counted per browser separately from chat. A wrong or expired code falls
+  // through to the normal sign-in and daily quota.
+  const now = Date.now();
+  const event = eventConfig(process.env, now);
+  if (event && codeMatches(event, body.eventCode)) {
+    const spent = consumeGuest(event, readEventCookie(request.headers.get("cookie"), EVENT_VOICE_COOKIE));
+    if (!spent.allowed) return error("今天的语音额度已用完。", 429);
+    guestCookie = eventCookieHeader(event, spent.cookie, now, process.env.NODE_ENV === "production", EVENT_VOICE_COOKIE, "/api/speech");
+  } else if (!localPreview(request)) {
     try {
       const client = await createClient();
       const {
@@ -85,13 +97,13 @@ export async function POST(request: Request) {
       signal: AbortSignal.any([request.signal, AbortSignal.timeout(45000)]),
     });
     if (!response.ok || !response.body) throw new Error("Speech unavailable");
-    return new Response(response.body, {
-      headers: {
-        "Content-Type": "audio/mpeg",
-        "Cache-Control": "no-store",
-        "X-Content-Type-Options": "nosniff",
-      },
+    const headers = new Headers({
+      "Content-Type": "audio/mpeg",
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
     });
+    if (guestCookie) headers.append("Set-Cookie", guestCookie);
+    return new Response(response.body, { headers });
   } catch {
     return error("自然语音暂时无法生成，请重试或继续阅读。", 503);
   }

@@ -340,7 +340,7 @@ export function Bloomie() {
       setAudioError("自然语音尚未接入，文字内容仍可阅读。");
       return;
     }
-    if (voiceNeedsLogin && !user) {
+    if (voiceNeedsLogin && !user && !eventCode) {
       setAudioError("登录后就能使用自然语音朗读。");
       return;
     }
@@ -370,6 +370,7 @@ export function Bloomie() {
             articleId: article.id,
             locale,
             consent: true,
+            ...(eventCode && !user ? { eventCode } : {}),
           }),
           signal: controller.signal,
         });
@@ -692,7 +693,7 @@ export function Bloomie() {
               {t(saved.includes(article.id) ? "已收藏" : "放入书架")}
             </button>
           </div>
-          {tts && voiceNeedsLogin && !user ? (
+          {tts && voiceNeedsLogin && !user && !eventCode ? (
             <div className="voice-login">
               <p>{t("自然语音朗读需要先登录：每天有使用额度，登录可以避免滥用。")}</p>
               <button className="secondary-button" onClick={() => { closeReader(); setDialog("login"); }}>
