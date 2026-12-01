@@ -2782,5 +2782,65 @@
     "es": "Organización",
     "ja": "手配",
     "ko": "일정 안내"
+  },
+  "邮件已发送。点邮件里的按钮登录，或在下面输入邮件里的验证码。": {
+    "en-US": "Email sent. Use the button in the email, or enter the code from it below.",
+    "es": "Correo enviado. Usa el botón del correo o escribe abajo el código que contiene.",
+    "ja": "メールを送信しました。メール内のボタンを押すか、下にメールの確認コードを入力してください。",
+    "ko": "메일을 보냈습니다. 메일의 버튼을 누르거나 아래에 메일 속 인증 코드를 입력하세요."
+  },
+  "这个登录链接已经用过或过期了。有些邮箱会提前扫描邮件里的链接，让它失效。请重新获取，或输入邮件里的验证码。": {
+    "en-US": "This sign-in link has already been used or has expired. Some email services scan links in advance, which can use them up. Request a new one, or enter the code from the email.",
+    "es": "Este enlace ya se usó o caducó. Algunos servicios de correo revisan los enlaces por adelantado y los invalidan. Pide uno nuevo o escribe el código del correo.",
+    "ja": "このログインリンクは使用済みか期限切れです。メールサービスが事前にリンクを確認して無効にすることがあります。新しく取得するか、メールの確認コードを入力してください。",
+    "ko": "이 로그인 링크는 이미 사용되었거나 만료되었습니다. 일부 메일 서비스가 링크를 미리 검사해 만료시킬 수 있습니다. 새로 받거나 메일의 인증 코드를 입력하세요."
+  },
+  "请在发起登录的同一个浏览器里打开链接，或者直接输入邮件里的验证码。": {
+    "en-US": "Open the link in the same browser you signed in from, or enter the code from the email.",
+    "es": "Abre el enlace en el mismo navegador donde iniciaste sesión, o escribe el código del correo.",
+    "ja": "ログインを始めたのと同じブラウザでリンクを開くか、メールの確認コードを入力してください。",
+    "ko": "로그인을 시작한 같은 브라우저에서 링크를 열거나 메일의 인증 코드를 입력하세요."
+  },
+  "请输入邮件里的数字验证码。": {
+    "en-US": "Enter the number code from the email.",
+    "es": "Escribe el código numérico del correo.",
+    "ja": "メールに記載された数字の確認コードを入力してください。",
+    "ko": "메일에 있는 숫자 인증 코드를 입력하세요."
+  },
+  "验证码不正确或已过期，请重新获取。": {
+    "en-US": "That code is incorrect or has expired. Please request a new one.",
+    "es": "El código no es correcto o caducó. Pide uno nuevo.",
+    "ja": "確認コードが正しくないか期限切れです。新しく取得してください。",
+    "ko": "인증 코드가 올바르지 않거나 만료되었습니다. 새로 받아 주세요."
+  },
+  "已登录。": {
+    "en-US": "You're signed in.",
+    "es": "Sesión iniciada.",
+    "ja": "ログインしました。",
+    "ko": "로그인했습니다."
+  },
+  "或者输入邮件里的验证码": {
+    "en-US": "Or enter the code from the email",
+    "es": "O escribe el código del correo",
+    "ja": "またはメールの確認コードを入力",
+    "ko": "또는 메일의 인증 코드 입력"
+  },
+  "正在验证…": {
+    "en-US": "Checking…",
+    "es": "Comprobando…",
+    "ja": "確認中…",
+    "ko": "확인 중…"
+  },
+  "用验证码登录": {
+    "en-US": "Sign in with code",
+    "es": "Entrar con el código",
+    "ja": "コードでログイン",
+    "ko": "코드로 로그인"
+  },
+  "换个邮箱或重新发送": {
+    "en-US": "Use another email or resend",
+    "es": "Usar otro correo o reenviar",
+    "ja": "別のメールで送る / 再送信",
+    "ko": "다른 이메일 사용 또는 다시 보내기"
   }
 }

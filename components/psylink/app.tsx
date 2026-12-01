@@ -4,7 +4,7 @@ import { parseEmbedParams } from "@/lib/psylink/embed";
 import bloomieIcon from "@/ICON2.png";
 import { LanguagePicker, useLocale } from "./locale";
 import { EmergencyHelp } from "./emergency-help";
-import { Welcome } from "./welcome";
+import { Welcome, CodeForm } from "./welcome";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
@@ -94,6 +94,7 @@ export function Bloomie() {
   const [speaking, setSpeaking] = useState(false);
   const [audioError, setAudioError] = useState("");
   const [email, setEmail] = useState("");
+  const [code, setCode] = useState("");
   const [authBusy, setAuthBusy] = useState(false);
   const [authMessage, setAuthMessage] = useState("");
   const [reminder, setReminder] = useState<Reminder>({
@@ -143,8 +144,19 @@ export function Bloomie() {
       evening: validTime(prefs.evening) ? prefs.evening! : "20:30",
     });
 
-    if (new URLSearchParams(location.search).get("auth") === "error") {
-      setStatus("登录链接已失效或未能验证，请重新获取登录链接。");
+    // Explain why a sign-in link failed. Some providers report errors in the
+    // URL fragment instead of the query string.
+    const query = new URLSearchParams(location.search);
+    const fragment = new URLSearchParams(location.hash.slice(1));
+    const authResult = query.get("auth") ||
+      (fragment.get("error_code") === "otp_expired" ? "expired" : fragment.get("error") ? "error" : null);
+    if (authResult) {
+      const message = {
+        expired: "这个登录链接已经用过或过期了。有些邮箱会提前扫描邮件里的链接，让它失效。请重新获取，或输入邮件里的验证码。",
+        browser: "请在发起登录的同一个浏览器里打开链接，或者直接输入邮件里的验证码。",
+      }[authResult] || "登录链接已失效或未能验证，请重新获取登录链接。";
+      setStatus(message);
+      setAuthMessage(message);
       history.replaceState({}, "", "/");
     }
     if (!configured) return;
@@ -401,8 +413,44 @@ export function Bloomie() {
       setAuthMessage(
         error
           ? "暂时无法发送登录邮件，请稍后再试。"
-          : "登录链接已发送，请检查邮箱。链接仅用于登录。",
+          : "邮件已发送。点邮件里的按钮登录，或在下面输入邮件里的验证码。",
       );
+    } catch {
+      setAuthMessage("连接失败，请稍后再试。");
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+  function restartLogin() {
+    setLoginSent(false);
+    setAuthMessage("");
+    setCode("");
+  }
+  async function verifyCode(e: React.FormEvent) {
+    e.preventDefault();
+    const token = code.replace(/\s/g, "");
+    if (!configured || authBusy || !/^\d{6,10}$/.test(token)) {
+      setAuthMessage("请输入邮件里的数字验证码。");
+      return;
+    }
+    setAuthBusy(true);
+    setAuthMessage("");
+    try {
+      const { error } = await createClient().auth.verifyOtp({
+        email: email.trim(),
+        token,
+        type: "email",
+      });
+      if (error) {
+        setAuthMessage("验证码不正确或已过期，请重新获取。");
+        return;
+      }
+      try { localStorage.setItem("bloomie-welcome-seen", "true"); } catch {}
+      setWelcomeSeen(true);
+      setCode("");
+      setLoginSent(false);
+      setDialog(null);
+      setStatus("已登录。");
     } catch {
       setAuthMessage("连接失败，请稍后再试。");
     } finally {
@@ -437,7 +485,7 @@ export function Bloomie() {
   ];
   const heading = nav.find((n) => n.id === tab)!;
   if (!ready || (!welcomeSeen && !authResolved)) return <div className="welcome-loading" role="status" aria-label={t("正在加载…")}><span>Bloomie</span></div>;
-  if (!welcomeSeen && !user) return <Welcome configured={configured} email={email} onEmail={setEmail} onLogin={login} busy={authBusy} message={authMessage} sent={loginSent} onExplore={explore} />;
+  if (!welcomeSeen && !user) return <Welcome configured={configured} email={email} onEmail={setEmail} onLogin={login} code={code} onCode={setCode} onVerify={verifyCode} onRestart={restartLogin} busy={authBusy} message={authMessage} sent={loginSent} onExplore={explore} />;
   return (
     <div className="app-shell" data-ready={ready}>
       <a href="#main" className="skip-link">
@@ -967,33 +1015,37 @@ export function Bloomie() {
                 <h3>{t("你的书架，可以随身带着。")}</h3>
               </div>
               {configured ? (
-                <form onSubmit={login}>
-                  <p className="modal-description">
-                    {t(
-                      "用邮箱接收登录链接，无需设置密码。登录后使用云端书架；本地收藏不会自动上传。",
-                    )}
-                  </p>
-                  <label className="field-label">
-                    {t("邮箱地址")}
-                    <input
-                      type="email"
-                      autoComplete="email"
-                      required
-                      placeholder="you@example.com"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                    />
-                  </label>
-                  <button className="primary-button full" disabled={authBusy}>
-                    {t(authBusy ? "正在发送…" : "发送登录链接")}
-                    <ArrowRight size={16} />
-                  </button>
-                  {authMessage && (
-                    <p role="status" className="modal-description">
-                      {t(authMessage)}
+                loginSent ? (
+                  <CodeForm code={code} onCode={setCode} onSubmit={verifyCode} busy={authBusy} message={authMessage} onRestart={restartLogin} />
+                ) : (
+                  <form onSubmit={login}>
+                    <p className="modal-description">
+                      {t(
+                        "用邮箱接收登录链接，无需设置密码。登录后使用云端书架；本地收藏不会自动上传。",
+                      )}
                     </p>
-                  )}
-                </form>
+                    <label className="field-label">
+                      {t("邮箱地址")}
+                      <input
+                        type="email"
+                        autoComplete="email"
+                        required
+                        placeholder="you@example.com"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                      />
+                    </label>
+                    <button className="primary-button full" disabled={authBusy}>
+                      {t(authBusy ? "正在发送…" : "发送登录链接")}
+                      <ArrowRight size={16} />
+                    </button>
+                    {authMessage && !loginSent && (
+                      <p role="status" className="modal-description">
+                        {t(authMessage)}
+                      </p>
+                    )}
+                  </form>
+                )
               ) : (
                 <>
                   <span className="demo-tag">{t("云端登录尚未开放")}</span>

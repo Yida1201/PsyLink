@@ -563,7 +563,22 @@ describe("email login callbacks", () => {
       kind === "callback"
         ? await import("../app/auth/callback/route")
         : await import("../app/auth/confirm/route");
-    return GET(new NextRequest(`https://bloomie.example/auth/${kind}${query}`));
+    const opened = await GET(new NextRequest(`https://bloomie.example/auth/${kind}${query}`));
+    if (kind !== "confirm" || opened.status !== 200) return opened;
+    // The confirm link only shows a page; signing in needs the person to
+    // press its button, which posts the page's own hidden fields.
+    return press(await opened.text());
+  }
+  async function press(html, origin = "https://bloomie.example") {
+    const { NextRequest } = await import("next/server");
+    const { POST } = await import("../app/auth/confirm/route");
+    const body = new URLSearchParams();
+    for (const [, name, value] of html.matchAll(/name="([a-z_]+)" value="([^"]*)"/g)) body.set(name, value);
+    return POST(new NextRequest("https://bloomie.example/auth/confirm", {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded", origin },
+      body,
+    }));
   }
   test("PKCE exchange returns to the current site and never honors an external next URL", async () => {
     live();
@@ -615,9 +630,44 @@ describe("email login callbacks", () => {
     authError = { message: "expired" };
     expect(
       (await visit("callback", "?code=expired")).headers.get("location"),
-    ).toContain("auth=error");
+    ).toBe("/?auth=expired");
+    authError = { message: "invalid request: both auth code and code verifier should be non-empty" };
+    expect(
+      (await visit("callback", "?code=other-browser")).headers.get("location"),
+    ).toBe("/?auth=browser");
+    authError = null;
+    expect(
+      (await visit("callback", "?error=access_denied&error_code=otp_expired")).headers.get("location"),
+    ).toBe("/?auth=expired");
     authThrows = true;
     expect((await visit("callback", "?code=unavailable")).status).toBe(303);
+  });
+  test("opening a confirm link never spends the token, so mail scanners cannot use it up", async () => {
+    live();
+    const { NextRequest } = await import("next/server");
+    const { GET } = await import("../app/auth/confirm/route");
+    const page = await GET(new NextRequest("https://bloomie.example/auth/confirm?token_hash=scanned&type=email"));
+    expect(page.status).toBe(200);
+    expect(page.headers.get("content-type")).toContain("text/html");
+    expect(page.headers.get("cache-control")).toContain("no-store");
+    expect(await page.text()).toContain('method="post"');
+    expect(authArguments).toBeNull();
+  });
+  test("confirm pages never echo unexpected characters and reject cross-site posts", async () => {
+    live();
+    const { NextRequest } = await import("next/server");
+    const { GET } = await import("../app/auth/confirm/route");
+    const injected = await GET(new NextRequest(`https://bloomie.example/auth/confirm?token_hash=${encodeURIComponent('"><script>')}&type=email`));
+    expect(injected.headers.get("location")).toBe("/?auth=error");
+    const page = await GET(new NextRequest("https://bloomie.example/auth/confirm?token_hash=abc&type=email"));
+    const forged = await press(await page.text(), "https://attacker.example");
+    expect(forged.headers.get("location")).toBe("/?auth=error");
+    expect(authArguments).toBeNull();
+  });
+  test("a used or expired token-hash link asks for a fresh one", async () => {
+    live();
+    authError = { message: "Email link is invalid or has expired" };
+    expect((await visit("confirm", "?token_hash=used&type=email")).headers.get("location")).toBe("/?auth=expired");
   });
   test("token-hash email verification supports opening the email in another browser", async () => {
     live();

@@ -14,15 +14,19 @@
 2. **Authentication → Providers / Sign In**：启用 Email，允许注册，保持邮箱确认开启。
 3. **Authentication → Email / SMTP Settings**：配置真实发送服务（如 Resend、Postmark 或 SES），验证发件域名。Supabase 默认发送服务限制收件人为项目组织成员，不适合公开用户注册。不要通过关闭邮箱确认来绕过发送限制。
 4. **Authentication → URL Configuration**：本地 Site URL 可设为 `http://127.0.0.1:3000`。Redirect URLs 添加 `http://127.0.0.1:3000/auth/callback`；若使用 localhost，单独添加 `http://localhost:3000/auth/callback`。部署后将 Site URL 改为实际的 `https://你的项目.vercel.app`，并添加该地址的 `/auth/callback`。无需购买自定义域名。生产不要使用宽泛通配符。
-5. **Authentication → Email Templates**：推荐将 **Magic Link** 与 **Confirm signup** 两种模板的登录链接都改为下方形式。这样从手机或另一浏览器打开邮件也能建立会话。保留模板中的其他说明，但不把验证码、链接或密钥发到聊天中。
+5. **Authentication → Email Templates**：**Magic Link** 与 **Confirm signup** 两种模板都必须改为下方形式（不再是“推荐”）。邮件里的按钮先打开 `/auth/confirm` 的“继续登录”页，用户亲手点击后才消耗一次性令牌，所以 Outlook Safe Links 等邮件扫描器提前访问链接也不会让它失效；token-hash 也不要求在发起登录的同一浏览器中打开。邮件同时附上验证码，用户可在网页上直接输入登录。
 
 ```html
 <h2>欢迎来到 Bloomie</h2>
-<p>点击下方链接，验证邮箱并登录。若不是你本人发起，可以忽略此邮件。</p>
+<p>点击下方按钮登录。若不是你本人发起，可以忽略此邮件。</p>
 <p><a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email">登录 Bloomie</a></p>
+<p>或在 Bloomie 页面输入验证码：<strong>{{ .Token }}</strong></p>
+<p>Sign in with the button above, or enter this code in Bloomie: <strong>{{ .Token }}</strong></p>
 ```
 
-`/auth/confirm` 只接收 email 类型的验证，验证完成后，只允许回跳到首页或 `/admin`。没有回跳参数时，系统查询 `public.bloomie_staff`：`admin`、`editor`、`reviewer` 进入后台，其他账号进入首页。后台 API 仍独立验证权限；回跳参数不能授予权限。旧模板走 `/auth/callback` 的 PKCE 流程，通常要求在发起请求的同一浏览器中打开。模板修改只影响之后发送的邮件；之前的链接不变。关闭邮件服务的点击跟踪，避免改写验证链接。
+`/auth/confirm` 只接收 email、magiclink、signup 三种类型；GET 只显示确认页，POST（同源校验）才调用 `verifyOtp`。验证完成后只允许回跳到首页或 `/admin`。没有回跳参数时，系统查询 `public.bloomie_staff`：`admin`、`editor`、`reviewer` 进入后台，其他账号进入首页。后台 API 仍独立验证权限；回跳参数不能授予权限。旧模板走 `/auth/callback` 的 PKCE 流程，只能在发起请求的同一浏览器中完成，且会被邮件扫描器提前消耗；失败时页面会分别提示“链接已用过或过期”或“请在同一浏览器打开”。模板修改只影响之后发送的邮件。务必关闭邮件服务商（Resend、SendGrid 等）的点击跟踪，避免改写验证链接。
+
+6. **Authentication → URL Configuration**（生产）：Site URL 设为 `https://bloomie.yidavibe.com`；Redirect URLs 至少包含 `https://bloomie.yidavibe.com/auth/callback` 与 `https://bloomie.yidavibe.com/auth/confirm`。
 
 ## Vercel 配置和验收
 
